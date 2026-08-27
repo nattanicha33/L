@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DOMINO — เล่นออนไลน์ฟรี</title>
+<style>
+  :root{
+    --felt-1:#3a9a3a;
+    --felt-2:#2c7a2c;
+    --felt-dark:#1f5c1f;
+    --gold:#ffd23f;
+    --cream:#fdfaf5;
+    --dot:#222;
+    --yellow-glow:#ffe066;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{ margin:0; height:100%; overflow:hidden; font-family:'Segoe UI', system-ui, -apple-system, sans-serif; background:#0d2b0d;}
+  #table{
+    position:relative; width:100%; height:100vh;
+    background:radial-gradient(ellipse at 50% 40%, var(--felt-1), var(--felt-2) 70%, var(--felt-dark) 100%);
+    overflow:hidden;
+  }
+
+  /* ---- top bar: opponent ---- */
+  .opp-row{
+    position:absolute; top:22px; left:50%; transform:translateX(-50%);
+    display:flex; gap:10px; align-items:flex-end;
+  }
+  .opp-tile{
+    width:44px; height:64px; border-radius:6px;
+    background:linear-gradient(180deg,#f3f3f3,#d8d8d8);
+    border:2px solid #b8b8b8;
+    box-shadow:0 3px 6px rgba(0,0,0,0.35);
+  }
+  .opp-info{
+    display:flex; flex-direction:column; align-items:center; margin-left:14px;
+  }
+  .opp-avatar{
+    width:56px; height:56px; border-radius:12px; overflow:hidden;
+    border:2px solid var(--gold); box-shadow:0 3px 6px rgba(0,0,0,0.4);
+    background:#8a5a3a; display:flex; align-items:center; justify-content:center; font-size:28px;
+  }
+  .opp-stars{ color:var(--gold); font-size:14px; letter-spacing:2px; margin-bottom:2px; }
+  .opp-name{ color:#fff; font-weight:800; font-size:14px; margin-top:4px; text-shadow:0 1px 2px rgba(0,0,0,0.5); }
+  .opp-underline{
+    position:absolute; top:96px; left:50%; transform:translateX(-50%);
+    width:600px; max-width:80vw; height:3px; background:rgba(255,255,255,0.5); border-radius:2px;
+  }
+
+  .home-btn{
+    position:absolute; top:20px; right:20px;
+    width:56px; height:56px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #f0f0f0, #b8b8b8);
+    display:flex; align-items:center; justify-content:center; font-size:26px;
+    box-shadow:0 4px 8px rgba(0,0,0,0.4); cursor:pointer; border:3px solid #d8d8d8;
+  }
+
+  .status-banner{
+    position:absolute; top:120px; left:50%; transform:translateX(-50%);
+    color:#fff; font-weight:800; font-size:16px; text-shadow:0 2px 4px rgba(0,0,0,0.5);
+    background:rgba(0,0,0,0.25); padding:6px 18px; border-radius:10px;
+    z-index:5;
+  }
+
+  /* ---- board (center) ---- */
+  #board{
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .board-inner{
+    position:relative; display:flex; align-items:center; justify-content:center;
+    flex-wrap:nowrap;
+    transform-origin:center center;
+  }
+
+  .domino{
+    background:linear-gradient(180deg,var(--cream),#eee7db);
+    border:2px solid #c9c0af;
+    border-radius:8px;
+    box-shadow:0 4px 8px rgba(0,0,0,0.3);
+    display:flex;
+    position:relative;
+    flex-shrink:0;
+  }
+  .domino.horiz{ width:76px; height:38px; flex-direction:row; }
+  .domino.horiz .half{ width:50%; height:100%; display:grid; place-items:center; }
+  .domino.horiz .half:first-child{ border-right:2px solid #c9c0af; }
+  .domino.vert{ width:38px; height:76px; flex-direction:column; }
+  .domino.vert .half{ width:100%; height:50%; display:grid; place-items:center; }
+  .domino.vert .half:first-child{ border-bottom:2px solid #c9c0af; }
+
+  .pips{ display:grid; gap:3px; width:26px; height:26px; }
+  .pips.n0{ }
+  .pips.n1{ grid-template-columns:1fr; place-items:center; }
+  .pips.n2{ grid-template-columns:1fr 1fr; }
+  .pips.n3{ grid-template-columns:1fr 1fr 1fr; }
+  .pips.n4{ grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+  .pips.n5{ grid-template-columns:1fr 1fr 1fr; grid-template-rows:1fr 1fr 1fr; }
+  .pips.n6{ grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr 1fr; }
+  .dot{ width:6px; height:6px; border-radius:50%; background:var(--dot); }
+
+  /* ---- player hand ---- */
+  .player-bar{
+    position:absolute; bottom:0; left:0; right:0;
+    background:linear-gradient(180deg, rgba(31,92,31,0.0), rgba(20,60,20,0.55));
+    padding:20px 24px 26px;
+    display:flex; align-items:flex-end; gap:16px;
+  }
+  .player-avatar-wrap{
+    display:flex; flex-direction:column; align-items:center; margin-right:6px;
+  }
+  .player-star{ color:var(--gold); font-size:16px; margin-bottom:2px; }
+  .player-avatar{
+    width:60px; height:60px; border-radius:12px;
+    background:#555; display:flex; align-items:center; justify-content:center; font-size:30px;
+    box-shadow:0 3px 6px rgba(0,0,0,0.4); border:2px solid #888;
+  }
+  .player-name{ color:var(--gold); font-weight:800; font-size:14px; margin-top:4px; text-shadow:0 1px 2px rgba(0,0,0,0.5); }
+  .score-chip{
+    background:rgba(0,0,0,0.35); color:#fff; font-weight:900; font-size:14px;
+    border-radius:8px; padding:4px 8px; margin-bottom:4px;
+  }
+
+  .hand-tiles{ display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .hand-tile{
+    width:76px; height:38px;
+    background:linear-gradient(180deg,var(--cream),#eee7db);
+    border:2px solid #c9c0af; border-radius:8px;
+    display:flex; box-shadow:0 4px 8px rgba(0,0,0,0.35);
+    cursor:pointer; transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+  }
+  .hand-tile .half{ width:50%; display:grid; place-items:center; }
+  .hand-tile .half:first-child{ border-right:2px solid #c9c0af; }
+  .hand-tile:hover{ transform:translateY(-8px); box-shadow:0 10px 16px rgba(0,0,0,0.45); }
+  .hand-tile.playable{ box-shadow:0 0 0 3px var(--yellow-glow), 0 8px 14px rgba(0,0,0,0.4); }
+  .hand-tile.disabled{ filter:grayscale(0.5) brightness(0.8); cursor:not-allowed; }
+  .hand-tile.disabled:hover{ transform:none; }
+
+  .draw-btn{
+    align-self:center;
+    background:linear-gradient(180deg,#ffe98a,var(--gold));
+    color:#5a3d00; font-weight:900; font-size:14px;
+    border:none; border-radius:12px; padding:12px 18px;
+    box-shadow:0 4px 0 #b9860f; cursor:pointer;
+    margin-left:10px;
+  }
+  .draw-btn:disabled{ filter:grayscale(0.6); opacity:0.55; cursor:not-allowed; }
+
+  .overlay{
+    position:absolute; inset:0; z-index:30; display:none;
+    align-items:center; justify-content:center; flex-direction:column;
+    background:rgba(0,0,0,0.65); color:#fff; text-align:center;
+  }
+  .overlay.show{ display:flex; }
+  .overlay h2{ font-size:32px; margin-bottom:10px; text-shadow:0 3px 0 rgba(0,0,0,0.4); }
+  .overlay p{ color:#dfe; font-size:15px; margin-bottom:20px; }
+  .overlay button{
+    background:linear-gradient(180deg,#6bea78,#1f9e2e); color:#fff; font-weight:900; font-size:16px;
+    border:none; border-radius:14px; padding:12px 32px; cursor:pointer; box-shadow:0 4px 0 #146623;
+  }
+
+  @media (max-width:520px){
+    .opp-tile{ width:32px; height:48px; }
+    .hand-tile{ width:56px; height:30px; }
+    .hand-tile .pips{ width:20px; height:20px; }
+    .domino.horiz{ width:56px; height:30px; }
+    .domino.vert{ width:30px; height:56px; }
+  }
+</style>
+</head>
+<body>
+<div id="table">
+
+  <div class="home-btn" title="กลับหน้าหลัก">🏠</div>
+  <div class="status-banner" id="statusBanner">กำลังแจกไพ่...</div>
+
+  <!-- opponent -->
+  <div class="opp-row" id="oppRow"></div>
+  <div class="opp-underline"></div>
+  <div class="opp-info" style="position:absolute; top:14px; right:110px;">
+    <div class="opp-stars">★★</div>
+    <div class="opp-avatar">🤖</div>
+    <div class="opp-name" id="oppName">Hugo33Fly: (0)</div>
+  </div>
+
+  <!-- board -->
+  <div id="board"><div class="board-inner" id="boardInner"></div></div>
+
+  <!-- player -->
+  <div class="player-bar">
+    <div class="player-avatar-wrap">
+      <div class="score-chip" id="playerBoneyard">26</div>
+      <div class="player-avatar">🙂</div>
+      <div class="player-name" id="playerName">Player1877: (0)</div>
+    </div>
+    <div class="hand-tiles" id="handTiles"></div>
+    <button class="draw-btn" id="drawBtn">🂠 จั่วไพ่</button>
+  </div>
+
+  <div class="overlay" id="endOverlay">
+    <h2 id="endTitle">คุณชนะ!</h2>
+    <p id="endDesc">คุณวางไพ่หมดมือก่อน</p>
+    <button id="newGameBtn">▶ เล่นใหม่</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---------- domino set ----------
+  function buildSet(){
+    const set=[];
+    for(let a=0;a<=6;a++) for(let b=a;b<=6;b++) set.push([a,b]);
+    return set;
+  }
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]]=[arr[j],arr[i]];
+    }
+    return arr;
+  }
+
+  let boneyard=[], playerHand=[], aiHand=[], board=[]; // board: array of [a,b] oriented left-to-right chain
+  let leftEnd=null, rightEnd=null;
+  let turn='player'; // 'player' | 'ai'
+  let gameOver=false;
+  let passStreak=0;
+
+  const el = {
+    board: document.getElementById('boardInner'),
+    hand: document.getElementById('handTiles'),
+    opp: document.getElementById('oppRow'),
+    status: document.getElementById('statusBanner'),
+    boneyardCount: document.getElementById('playerBoneyard'),
+    drawBtn: document.getElementById('drawBtn'),
+    endOverlay: document.getElementById('endOverlay'),
+    endTitle: document.getElementById('endTitle'),
+    endDesc: document.getElementById('endDesc'),
+    playerName: document.getElementById('playerName'),
+    oppName: document.getElementById('oppName'),
+  };
+
+  function pipGrid(n, size){
+    const div = document.createElement('div');
+    div.className = 'pips n'+n;
+    const count = n;
+    for(let i=0;i<count;i++){
+      const d = document.createElement('div');
+      d.className='dot';
+      div.appendChild(d);
+    }
+    return div;
+  }
+
+  function makeTileEl(tile, {vertical=false, small=false}={}){
+    const wrap = document.createElement('div');
+    wrap.className = 'domino ' + (vertical?'vert':'horiz');
+    const h1 = document.createElement('div'); h1.className='half'; h1.appendChild(pipGrid(tile[0]));
+    const h2 = document.createElement('div'); h2.className='half'; h2.appendChild(pipGrid(tile[1]));
+    wrap.appendChild(h1); wrap.appendChild(h2);
+    return wrap;
+  }
+
+  function newGame(){
+    gameOver=false; passStreak=0;
+    const full = shuffle(buildSet());
+    playerHand = full.splice(0,7);
+    aiHand = full.splice(0,7);
+    boneyard = full;
+    board = [];
+    leftEnd=null; rightEnd=null;
+
+    // determine starter: highest double, else highest pip sum
+    let starter='player', starterTile=null;
+    function findDouble(hand){
+      let d=null;
+      hand.forEach(t=>{ if(t[0]===t[1] && (d===null||t[0]>d[0])) d=t; });
+      return d;
+    }
+    const pDouble = findDouble(playerHand), aDouble = findDouble(aiHand);
+    if(pDouble && (!aDouble || pDouble[0]>=aDouble[0])){ starter='player'; starterTile=pDouble; }
+    else if(aDouble){ starter='ai'; starterTile=aDouble; }
+    else {
+      let allBest=null, from='player';
+      playerHand.forEach(t=>{ if(!allBest||t[0]+t[1]>allBest[0]+allBest[1]){allBest=t; from='player';} });
+      aiHand.forEach(t=>{ if(!allBest||t[0]+t[1]>allBest[0]+allBest[1]){allBest=t; from='ai';} });
+      starter=from; starterTile=allBest;
+    }
+
+    turn = starter;
+    setStatus(starter==='player' ? 'ตาคุณ — เริ่มเกม!' : 'คู่ต่อสู้เริ่มก่อน...');
+    render();
+    if(starter==='ai'){
+      setTimeout(aiTurn, 700);
+    }
+  }
+
+  function setStatus(msg){ el.status.textContent = msg; }
+
+  function tileFits(tile){
+    if(leftEnd===null) return true;
+    return tile[0]===leftEnd || tile[1]===leftEnd || tile[0]===rightEnd || tile[1]===rightEnd;
+  }
+
+  function playableTiles(hand){
+    return hand.filter(tileFits);
+  }
+
+  function placeTile(tile, hand, who){
+    if(board.length===0){
+      board.push({tile, flip:false});
+      leftEnd = tile[0]; rightEnd = tile[1];
+    } else if(tile[0]===rightEnd || tile[1]===rightEnd){
+      const flip = tile[0]!==rightEnd;
+      board.push({tile, flip});
+      rightEnd = flip ? tile[0] : tile[1];
+    } else if(tile[0]===leftEnd || tile[1]===leftEnd){
+      const flip = tile[1]!==leftEnd;
+      board.unshift({tile, flip});
+      leftEnd = flip ? tile[1] : tile[0];
+    }
+    const idx = hand.findIndex(t=>t===tile);
+    if(idx>=0) hand.splice(idx,1);
+    passStreak=0;
+  }
+
+  function checkGameEnd(){
+    if(playerHand.length===0){
+      endGame('player','คุณวางไพ่หมดมือ! ');
+      return true;
+    }
+    if(aiHand.length===0){
+      endGame('ai','คู่ต่อสู้วางไพ่หมดมือก่อน');
+      return true;
+    }
+    const pCan = playableTiles(playerHand).length>0;
+    const aCan = playableTiles(aiHand).length>0;
+    if(!pCan && !aCan && boneyard.length===0){
+      const pSum = playerHand.reduce((s,t)=>s+t[0]+t[1],0);
+      const aSum = aiHand.reduce((s,t)=>s+t[0]+t[1],0);
+      if(pSum<aSum) endGame('player','เกมตัน — คุณมีแต้มเหลือน้อยกว่า');
+      else if(aSum<pSum) endGame('ai','เกมตัน — คู่ต่อสู้มีแต้มเหลือน้อยกว่า');
+      else endGame('draw','เกมตัน — เสมอกัน');
+      return true;
+    }
+    return false;
+  }
+
+  function endGame(winner, desc){
+    gameOver=true;
+    el.endTitle.textContent = winner==='player' ? '🎉 คุณชนะ!' : winner==='ai' ? '😢 คุณแพ้' : '🤝 เสมอ';
+    el.endDesc.textContent = desc;
+    el.endOverlay.classList.add('show');
+  }
+
+  function playerPlay(tile){
+    if(gameOver || turn!=='player') return;
+    if(!tileFits(tile)) return;
+    placeTile(tile, playerHand, 'player');
+    turn='ai';
+    setStatus('คู่ต่อสู้กำลังคิด...');
+    render();
+    if(checkGameEnd()) return;
+    setTimeout(aiTurn, 700);
+  }
+
+  function playerDraw(){
+    if(gameOver || turn!=='player') return;
+    if(playableTiles(playerHand).length>0) return; // must play if possible
+    if(boneyard.length===0){
+      passStreak++;
+      turn='ai';
+      setStatus('ไม่มีไพ่ให้เดิน — ผ่านตา');
+      render();
+      if(checkGameEnd()) return;
+      setTimeout(aiTurn,700);
+      return;
+    }
+    const t = boneyard.pop();
+    playerHand.push(t);
+    if(tileFits(t)){
+      setStatus('จั่วได้ไพ่ที่เล่นได้ — เล่นเลย!');
+      render();
+    } else {
+      turn='ai';
+      setStatus('จั่วไพ่แล้วเล่นไม่ได้ — คู่ต่อสู้เล่นต่อ');
+      render();
+      setTimeout(aiTurn,700);
+    }
+  }
+
+  function aiTurn(){
+    if(gameOver) return;
+    let options = playableTiles(aiHand);
+    while(options.length===0 && boneyard.length>0){
+      aiHand.push(boneyard.pop());
+      options = playableTiles(aiHand);
+    }
+    if(options.length===0){
+      passStreak++;
+      turn='player';
+      setStatus('คู่ต่อสู้ไม่มีไพ่ให้เดิน — ตาคุณ');
+      render();
+      checkGameEnd();
+      return;
+    }
+    options.sort((a,b)=> (b[0]===b[1]?100:0)+b[0]+b[1] - ((a[0]===a[1]?100:0)+a[0]+a[1]));
+    const choice = options[0];
+    placeTile(choice, aiHand, 'ai');
+    turn='player';
+    setStatus('ตาคุณ');
+    render();
+    checkGameEnd();
+  }
+
+  function render(){
+    el.board.innerHTML='';
+    board.forEach((entry, i)=>{
+      const t = entry.flip ? [entry.tile[1], entry.tile[0]] : entry.tile;
+      const tileEl = makeTileEl(t, {vertical:false});
+      tileEl.style.marginLeft = i===0?'0':'-2px';
+      el.board.appendChild(tileEl);
+    });
+
+    el.opp.innerHTML='';
+    aiHand.forEach(()=>{
+      const d = document.createElement('div');
+      d.className='opp-tile';
+      el.opp.appendChild(d);
+    });
+
+    el.hand.innerHTML='';
+    const canPlaySomething = playableTiles(playerHand).length>0;
+    playerHand.forEach(tile=>{
+      const fits = tileFits(tile);
+      const tEl = makeTileEl(tile);
+      tEl.className = 'hand-tile' + (fits && turn==='player' && !gameOver ? ' playable':'') + ((!fits || turn!=='player') ? ' disabled':'');
+      tEl.addEventListener('click', ()=>{ if(turn==='player' && fits && !gameOver) playerPlay(tile); });
+      el.hand.appendChild(tEl);
+    });
+
+    el.boneyardCount.textContent = boneyard.length;
+    el.drawBtn.disabled = gameOver || turn!=='player' || canPlaySomething;
+    el.drawBtn.textContent = boneyard.length>0 ? '🂠 จั่วไพ่ ('+boneyard.length+')' : '⏭ ผ่านตา';
+  }
+
+  el.drawBtn.addEventListener('click', playerDraw);
+  document.getElementById('newGameBtn').addEventListener('click', ()=>{
+    el.endOverlay.classList.remove('show');
+    newGame();
+  });
+
+  newGame();
+})();
+</script>
+</body>
+</html>
